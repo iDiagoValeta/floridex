@@ -56,6 +56,10 @@ pnpm build          # static site in dist/
 
 Offline: the service worker precaches the app, the cards, sprites, photos and the model's JSON files on the first visit; transformers.js keeps the weights in `transformers-cache`. The cache name hashes the files' contents, so a changed file reaches existing users with the next build, and the build fingerprints the model so a retrained one is fetched again. The static host must answer 404 for missing files: transformers.js probes optional model files.
 
+### Hosting
+
+The public site is a Vercel project with `web` as its root directory and the Vite preset; the build reads `../shared`, which Vercel includes by default. `vercel.json` adds long-lived caching for the hashed files in `assets/` and a few security headers (camera allowed for the site itself only, no referrer to the credit links). Vercel answers 404 for missing files, as transformers.js needs. Web Analytics and Speed Insights stay off: the privacy page (`privacidad.html`) says there are no cookies or usage statistics.
+
 ### End-to-end checks
 
 Real photos through the UI in Chromium and WebKit. The sample photos come from the datasets' test splits and are not published; generate them, and the Android instrumented-test sample, with:

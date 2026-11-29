@@ -210,6 +210,16 @@ dd {
   .vista-largo {
     display: none;
   }
+  /* Phones down to 375 px: the header's three pills fit in one row. */
+  .carcasa-cabeza {
+    gap: var(--e-2);
+  }
+  .logo {
+    letter-spacing: 0.06em;
+  }
+  .pastilla {
+    padding: 0 var(--e-2);
+  }
 }
 #vista[aria-pressed="true"] {
   background: var(--g0);
@@ -332,6 +342,24 @@ label.pastilla input {
   font-weight: 600;
   font-size: var(--t-l);
   box-shadow: 0 var(--pix) 0 var(--c-boton-sombra);
+}
+/* Phones down to 375 px: the pad, the pills and A and B fit side by side. */
+@media (max-width: 420px) {
+  .cruceta {
+    grid-template-columns: repeat(3, 34px);
+    grid-template-rows: repeat(3, 34px);
+  }
+  .pastillas {
+    gap: var(--e-1);
+  }
+  .botones-ab {
+    margin-right: 0;
+    gap: var(--e-2);
+  }
+  .boton-redondo {
+    width: 48px;
+    height: 48px;
+  }
 }
 .boton-redondo.a {
   transform: translateY(-14px);
@@ -975,6 +1003,10 @@ select.campo {
   gap: var(--e-2);
   font-size: var(--t-xs);
   color: var(--c-pie);
+}
+.pie a {
+  color: inherit;
+  text-underline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {

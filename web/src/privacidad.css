@@ -1,0 +1,59 @@
+/* The privacy page: the device's LCD greens on a page of plain, readable text. */
+@import "@fontsource/pixelify-sans/400.css";
+@import "@fontsource/pixelify-sans/600.css";
+
+:root {
+  --g0: #0f380f;
+  --g1: #306230;
+  --g3: #9bbc0f;
+  --c-fondo: #142010;
+  --c-carcasa: #4e8a3a;
+  --f: "Pixelify Sans", ui-monospace, monospace;
+}
+html {
+  background: var(--c-fondo);
+  color-scheme: light;
+}
+body {
+  margin: 0;
+  padding: 16px;
+  font-family: system-ui, sans-serif;
+  line-height: 1.55;
+}
+.hoja {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 5vw, 40px) 32px;
+  background: var(--g3);
+  color: var(--g0);
+  border: 8px solid var(--c-carcasa);
+}
+h1,
+h2 {
+  font-family: var(--f);
+  font-weight: 600;
+  line-height: 1.2;
+}
+h1 {
+  font-size: 1.875rem;
+  margin: 8px 0 12px;
+}
+h2 {
+  font-size: 1.25rem;
+  margin: 28px 0 8px;
+}
+a {
+  color: var(--g0);
+  text-underline-offset: 3px;
+}
+.resumen {
+  font-size: 1.125rem;
+}
+ul {
+  padding-left: 1.2em;
+}
+.fecha {
+  margin-top: 28px;
+  font-size: 0.875rem;
+  color: var(--g1);
+}
