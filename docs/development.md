@@ -94,6 +94,7 @@ Progress never leaves the device, so the «Copia» button is how it survives a w
 - `formato` grows only on an incompatible change; a file with a higher one is refused with a message to update the app.
 - Restoring only adds: a flower already captured or seen on the device keeps what the device has. Entries for flowers the shipped model does not know, and malformed entries (a photo that is not a JPEG data URL, a confidence outside 0 to 1, a date that does not parse), are skipped; a file that is not a backup at all is refused.
 - Web: `src/copia.ts`; saving goes through the share sheet on phones («Guardar en Archivos» on iOS) and is a download elsewhere.
+- Android: `Copia.kt`, through the system's file picker. It streams both ways (a full Floridex of Android's 1200 px photos is over 100 MB of JSON) and restores all or nothing: if a photo cannot be written, the ones already written are deleted.
 
 ## Android (`android/`)
 
