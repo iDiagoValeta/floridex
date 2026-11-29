@@ -1,6 +1,7 @@
 package es.floridex
 
 import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
@@ -26,6 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.Base64
 
 /**
  * The Floridex flow on the device, from an empty collection: everything starts
@@ -56,6 +58,17 @@ class FloridexTest {
         texto("capturadas").assertTextEquals("000")
         texto("vistas").assertTextEquals("000")
         assertEquals(total, estado.entradas.count { estado.estadoDe(it.clave) == EstadoFlor.SINVER })
+
+        // «Copia» offers to save or restore; with nothing captured there is nothing to save.
+        regla.onNodeWithTag("copia").performClick()
+        regla.waitUntil(5_000) { estado.dialogo?.let { !it.escribiendo } == true }
+        assertEquals("Tu Floridex se guarda solo en este dispositivo. ¿Qué quieres hacer?", estado.dialogo!!.texto)
+        assertEquals(listOf("Guardar copia", "Recuperar copia", "Cancelar"), estado.dialogo!!.opciones.map { it.etiqueta })
+        regla.onNodeWithTag("opcion-guardar-copia").performClick()
+        regla.waitUntil(5_000) { estado.dialogo?.let { !it.escribiendo } == true }
+        assertEquals("Aún no tienes nada que guardar. Captura alguna flor primero.", estado.dialogo!!.texto)
+        regla.onNodeWithTag("boton-a").performClick()
+        regla.waitUntil(5_000) { estado.dialogo == null }
 
         // A clear photo captures its flower.
         val muestra = Muestra.indice()
@@ -147,6 +160,40 @@ class FloridexTest {
         regla.onNodeWithTag("boton-b").performClick()
         texto("capturadas").assertTextEquals("001")
         texto("vistas").assertTextEquals("003")
+        // A backup to a file and back: restoring only adds. Seen are a, b and c.
+        val copia = File(inst.targetContext.cacheDir, "copia-prueba.json")
+        fun dialogo(prefijo: String): String {
+            regla.waitUntil(20_000) { estado.dialogo?.let { it.texto.startsWith(prefijo) && !it.escribiendo } == true }
+            val t = estado.dialogo!!.texto
+            regla.onNodeWithTag("boton-a").performClick()
+            return t
+        }
+        regla.runOnUiThread { estado.guardarCopia(Uri.fromFile(copia)) }
+        assertEquals("Copia lista: 1 captura y 3 flores vistas. Guárdala bien: con ella recuperas tu Floridex en otro dispositivo.", dialogo("Copia lista"))
+        regla.runOnUiThread { estado.recuperarCopia(Uri.fromFile(copia)) }
+        assertEquals("Esa copia no añade nada nuevo a tu Floridex.", dialogo("Esa copia"))
+        // One from another device, written as the web writes it: b keeps this phone's capture and a its date.
+        val (d, e) = estado.entradas.filter { estado.estadoDe(it.clave) == EstadoFlor.SINVER }.take(2)
+        val fotoB = estado.capturas.getValue(b.clave).foto
+        val jpeg = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(fotoB.readBytes())
+        val fechaA = estado.vistas.getValue(a.clave)
+        copia.writeText(
+            """{"app":"floridex","formato":1,"creada":"2026-11-29T12:00:00.000Z",
+               "vistas":[{"key":"${a.clave}","fecha":"2026-05-02T10:00:00.000Z"},{"key":"${e.clave}","fecha":"2026-05-02T10:00:00.000Z"}],
+               "capturas":[{"key":"${d.clave}","fecha":"2026-05-01T10:00:00.000Z","foto":"$jpeg","coincidencia":0.93},
+                           {"key":"${b.clave}","fecha":"2026-05-01T10:00:00.000Z","foto":"$jpeg","coincidencia":0.5}]}""",
+        )
+        regla.runOnUiThread { estado.recuperarCopia(Uri.fromFile(copia)) }
+        assertEquals("Copia recuperada: 1 captura nueva y 1 flor vista nueva.", dialogo("Copia recuperada"))
+        assertEquals(EstadoFlor.CAPTURADA, estado.estadoDe(d.clave))
+        assertEquals(EstadoFlor.VISTA, estado.estadoDe(e.clave))
+        assertEquals(fotoB, estado.capturas.getValue(b.clave).foto)
+        assertEquals(fechaA, estado.vistas.getValue(a.clave))
+        texto("capturadas").assertTextEquals("002")
+        texto("vistas").assertTextEquals("005")
+        regla.waitUntil(5_000) { Progreso(inst.targetContext).leer().first[d.clave]?.foto?.readBytes()?.contentEquals(fotoB.readBytes()) == true }
+        copia.delete()
+
         // Progress of a flower the model no longer lists was kept, photo included.
         val (enDisco, vistasEnDisco) = Progreso(inst.targetContext).leer()
         assertTrue(enDisco.keys.toString(), AJENA in enDisco && enDisco.getValue(AJENA).foto.exists())

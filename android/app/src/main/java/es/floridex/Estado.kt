@@ -2,6 +2,7 @@ package es.floridex
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +71,8 @@ data class Filtros(
 
 fun numero(n: Int) = n.toString().padStart(3, '0')
 fun normal(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}"), "").lowercase(Locale.ROOT)
+fun cuantas(n: Int, una: String, varias: String) = "$n ${if (n == 1) una else varias}"
+private const val NO_RECUPERADA = "No he podido recuperar la copia entera: puede que el dispositivo no tenga espacio."
 fun porcentaje(p: Float) = if (p >= 0.995f) "más del 99 %" else "${Math.round(p * 100)} %"
 
 class Estado(app: Application) : AndroidViewModel(app) {
@@ -412,6 +415,93 @@ class Estado(app: Application) : AndroidViewModel(app) {
             decir("¡Capturada! ${f.nombre} se ha registrado en tu Floridex con el número ${numero(f.numero)}.") {
                 abrirEntrada(clave, Sello.NUEVA)
             }
+        }
+    }
+
+    // Backup ---------------------------------------------------------------------------
+    // Progress lives only on this phone: a new phone starts empty. A backup
+    // file the user keeps is how it survives, with no server involved. The
+    // same file as the web app's, so progress also moves between them.
+
+    /** The «Copia» button: save a backup or restore one. [guardar] and [recuperar] open the system's file picker. */
+    fun pedirCopia(guardar: (nombre: String) -> Unit, recuperar: () -> Unit) {
+        sonido.abrir()
+        decir(
+            "Tu Floridex se guarda solo en este dispositivo. ¿Qué quieres hacer?",
+            listOf(
+                Opcion("Guardar copia", id = "guardar-copia") {
+                    if (capturas.isEmpty() && vistas.isEmpty()) decir("Aún no tienes nada que guardar. Captura alguna flor primero.")
+                    else guardar(nombreCopia())
+                },
+                Opcion("Recuperar copia", id = "recuperar-copia") { recuperar() },
+                Opcion("Cancelar", id = "cancelar") {},
+            ),
+        )
+    }
+
+    /** Writes the backup to the file the user chose. */
+    fun guardarCopia(uri: Uri) {
+        val c = capturas.toMap()
+        val v = vistas.toMap()
+        viewModelScope.launch {
+            val hecho = runCatching {
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { escribirCopia(it, c.values, v) }
+                }
+            }.isSuccess
+            decir(
+                if (hecho) "Copia lista: ${cuantas(c.size, "captura", "capturas")} y ${cuantas(v.size, "flor vista", "flores vistas")}. Guárdala bien: con ella recuperas tu Floridex en otro dispositivo."
+                else "No he podido guardar la copia.",
+            )
+        }
+    }
+
+    /** Adds what the backup the user chose has and this phone does not; nothing here is replaced. */
+    fun recuperarCopia(uri: Uri) {
+        val capturadas = capturas.keys.toSet()
+        val vistasAntes = vistas.keys.toSet()
+        viewModelScope.launch {
+            val r = try {
+                withContext(Dispatchers.IO) {
+                    val entrada = getApplication<Application>().contentResolver.openInputStream(uri) ?: throw CopiaInvalida()
+                    entrada.use { recuperarCopia(it, porClave.keys, capturadas, vistasAntes, progreso.dir) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                sonido.error()
+                decir(
+                    when (e) {
+                        is CopiaNueva -> "Esa copia es de una versión más nueva del Floridex. Actualiza la app para recuperarla."
+                        is CopiaSinGuardar -> NO_RECUPERADA
+                        else -> "Ese archivo no es una copia del Floridex."
+                    },
+                )
+                return@launch
+            }
+            // A flower captured while the file was read keeps that capture.
+            val (nuevas, tarde) = r.capturas.entries.partition { it.key !in capturas }
+            val nuevasVistas = r.vistas.filterKeys { it !in vistas }
+            withContext(Dispatchers.IO) { tarde.forEach { it.value.foto.delete() } }
+            if (nuevas.isEmpty() && nuevasVistas.isEmpty()) {
+                decir("Esa copia no añade nada nuevo a tu Floridex.")
+                return@launch
+            }
+            nuevas.forEach { capturas[it.key] = it.value }
+            vistas.putAll(nuevasVistas)
+            try {
+                guardar()
+            } catch (e: Exception) {
+                // Not on disk, so not in the Floridex either: the phone stays as it was.
+                nuevas.forEach { capturas.remove(it.key) }
+                nuevasVistas.keys.forEach { vistas.remove(it) }
+                withContext(Dispatchers.IO) { nuevas.forEach { it.value.foto.delete() } }
+                sonido.error()
+                decir(NO_RECUPERADA)
+                return@launch
+            }
+            sonido.captura()
+            decir("Copia recuperada: ${cuantas(nuevas.size, "captura nueva", "capturas nuevas")} y ${cuantas(nuevasVistas.size, "flor vista nueva", "flores vistas nuevas")}.")
         }
     }
 
