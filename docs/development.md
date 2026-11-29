@@ -71,9 +71,29 @@ node e2e/floridex.mjs <url> <dir> <screenshots dir>    # the index: capture, per
 OFFLINE=1 node e2e/verificar.mjs <url> <dir> <screenshots dir>   # parity with Python, camera, offline
 node e2e/lectura.mjs <url> <dir>                       # every way out of a reading returns to the live camera
 node e2e/capturas.mjs <dir> <screenshots dir> <url>    # screenshots of the whole flow
+node e2e/copia.mjs <url> <out dir>                     # backup file: save, wipe, restore; needs no sample photos
 ```
 
 `verificar.mjs` requires the same decision as Python (capture, ask or no flower) unless Python's confidence is within 0.05 of 0.7, the same top answer unless both were unsure, and at least 95 % equal answers. The iPhone pass runs in WebKit; on a machine without WebKit's system libraries (`sudo npx playwright install-deps webkit`) it falls back to Chromium with iPhone emulation and the verdict is `WEBKIT NOT RUN` (exit code 2). To run WebKit without sudo, install it into its own folder, drop `libavif16`, `libgav1-1` and `libyuv0` (from `apt-get download`) into its `minibrowser-wpe/sys/lib`, and run with `PLAYWRIGHT_BROWSERS_PATH=<folder>` and `PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1`.
+
+## Backup file
+
+Progress never leaves the device, so the «Copia» button is how it survives a wiped browser (Safari clears a site's storage after 7 days without a visit unless it is on the home screen) or a new phone. Both apps write and read the same JSON file, so progress also moves between web and Android:
+
+```json
+{
+  "app": "floridex",
+  "formato": 1,
+  "creada": "2026-11-29T12:00:00.000Z",
+  "vistas": [{ "key": "Bellis perennis", "fecha": "2026-05-02T10:00:00.000Z" }],
+  "capturas": [{ "key": "Rosa", "fecha": "2026-05-01T10:00:00.000Z", "foto": "data:image/jpeg;base64,...", "coincidencia": 0.93 }]
+}
+```
+
+- `key` is the model's label; `fecha` an ISO 8601 date (any offset is accepted, UTC is written); `foto` the user's JPEG as a data URL; `coincidencia` the model's confidence, or `null` when the user picked the flower among the candidates.
+- `formato` grows only on an incompatible change; a file with a higher one is refused with a message to update the app.
+- Restoring only adds: a flower already captured or seen on the device keeps what the device has. Entries for flowers the shipped model does not know, and malformed entries (a photo that is not a JPEG data URL, a confidence outside 0 to 1, a date that does not parse), are skipped; a file that is not a backup at all is refused.
+- Web: `src/copia.ts`; saving goes through the share sheet on phones («Guardar en Archivos» on iOS) and is a download elsewhere.
 
 ## Android (`android/`)
 

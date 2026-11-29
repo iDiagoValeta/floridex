@@ -219,6 +219,7 @@ dd {
   opacity: 0.45;
   cursor: default;
 }
+.oculto,
 label.pastilla input {
   position: absolute;
   width: 1px;

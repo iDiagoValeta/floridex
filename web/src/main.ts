@@ -5,6 +5,7 @@ import { Visor, VisorPlano, type VisorComun } from "./visor";
 import type { Mensaje } from "./clasificador.worker";
 import * as almacen from "./almacen";
 import type { Captura } from "./almacen";
+import * as copia from "./copia";
 import { pintarFotoPixel, pintarSilueta, pintarSprite } from "./pixel";
 import { activo as sonidoActivo, alternar as alternarSonido, sonidos } from "./sonido";
 
@@ -95,6 +96,8 @@ let entradas: Flor[] = [];
 const flores = new Map<string, Flor>();
 const capturas = new Map<string, Captura>();
 const vistas = new Set<string>();
+/** When each seen flower was first seen, for the backup file. */
+const fechasVistas = new Map<string, string>();
 const filas = new Map<string, HTMLLIElement>();
 let visibles: Flor[] = [];
 let cursor = 0;
@@ -259,7 +262,11 @@ const listo = Promise.all([
   entradas = fichas.filter((f) => etiquetas.has(f.key)).sort((a, b) => a.numero - b.numero);
   for (const f of entradas) flores.set(f.key, f);
   for (const c of guardadas) if (flores.has(c.key)) capturas.set(c.key, c);
-  for (const v of vistasGuardadas) if (flores.has(v.key)) vistas.add(v.key);
+  for (const v of vistasGuardadas) {
+    if (!flores.has(v.key)) continue;
+    vistas.add(v.key);
+    fechasVistas.set(v.key, v.fecha);
+  }
   $("cuenta-flores").textContent = String(entradas.length);
   pintarFamilias();
   pintarLista();
@@ -533,8 +540,10 @@ $("olvidar").addEventListener("click", async () => {
   await almacen.soltar(key);
   capturas.delete(key);
   // Once captured, it was certainly seen.
+  const v = { key, fecha: new Date().toISOString() };
   vistas.add(key);
-  await almacen.ver({ key, fecha: new Date().toISOString() }).catch(() => {});
+  fechasVistas.set(key, v.fecha);
+  await almacen.ver(v).catch(() => {});
   pintarFila(filas.get(key)!, f);
   contar();
   filtrar();
@@ -688,9 +697,11 @@ async function marcarVistas(keys: string[]) {
   let nuevas = 0;
   for (const k of keys) {
     if (vistas.has(k) || capturas.has(k)) continue;
+    const v = { key: k, fecha: new Date().toISOString() };
     vistas.add(k);
+    fechasVistas.set(k, v.fecha);
     nuevas++;
-    await almacen.ver({ key: k, fecha: new Date().toISOString() }).catch(() => {});
+    await almacen.ver(v).catch(() => {});
     pintarFila(filas.get(k)!, flores.get(k)!);
   }
   if (nuevas) {
@@ -1012,6 +1023,109 @@ vista.addEventListener("click", () => {
     abrirEntrada(abierta, selloAbierto);
     verPagina(pg, false);
   }
+});
+
+// Backup ---------------------------------------------------------------------------------
+// Progress lives only on this device: Safari wipes it after 7 days without a
+// visit (unless Floridex is on the home screen), and a new phone starts empty.
+// A backup file the user keeps is how it survives, with no server involved.
+const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
+const archivoCopia = $<HTMLInputElement>("copia-archivo");
+
+function guardarCopia() {
+  if (!capturas.size && !vistas.size) {
+    decir("Aún no tienes nada que guardar. Captura alguna flor primero.");
+    return;
+  }
+  const c = copia.crear(
+    capturas.values(),
+    [...vistas].map((key) => ({ key, fecha: fechasVistas.get(key) ?? new Date().toISOString() })),
+  );
+  const nombre = `floridex-copia-${c.creada.slice(0, 10)}.json`;
+  const archivo = new File([JSON.stringify(c)], nombre, { type: "application/json" });
+  const hecho = () =>
+    decir(
+      `Copia lista: ${cuantas(capturas.size, "captura", "capturas")} y ${cuantas(vistas.size, "flor vista", "flores vistas")}. Guárdala bien: con ella recuperas tu Floridex en otro dispositivo.`,
+    );
+  // On phones the share sheet is the way to «Guardar en Archivos» (iOS has no
+  // download folder for a home screen app); elsewhere, a plain download.
+  // Called straight from the tap: Safari only shares within a user gesture.
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [archivo] })) {
+    navigator.share({ files: [archivo] }).then(hecho, (err: DOMException) => {
+      if (err.name !== "AbortError") decir("No he podido guardar la copia.");
+    });
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(archivo);
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  hecho();
+}
+
+archivoCopia.addEventListener("change", async () => {
+  const f = archivoCopia.files?.[0];
+  archivoCopia.value = "";
+  if (!f) return;
+  await listo;
+  let leida: ReturnType<typeof copia.leer>;
+  try {
+    leida = copia.leer(await f.text(), new Set(flores.keys()));
+  } catch (err) {
+    sonidos.error();
+    decir(
+      err instanceof copia.CopiaNueva
+        ? "Esa copia es de una versión más nueva del Floridex. Actualiza la app para recuperarla."
+        : "Ese archivo no es una copia del Floridex.",
+    );
+    return;
+  }
+  // Restoring only adds: what this device already has is never replaced.
+  let nuevasCapturas = 0;
+  let nuevasVistas = 0;
+  try {
+    for (const c of leida.capturas) {
+      if (capturas.has(c.key)) continue;
+      await almacen.capturar(c);
+      capturas.set(c.key, c);
+      nuevasCapturas++;
+    }
+    for (const v of leida.vistas) {
+      if (vistas.has(v.key)) continue;
+      await almacen.ver(v);
+      vistas.add(v.key);
+      fechasVistas.set(v.key, v.fecha);
+      nuevasVistas++;
+    }
+  } catch (err) {
+    console.error(err);
+    sonidos.error();
+    decir("No he podido recuperar la copia entera: puede que el dispositivo no tenga espacio.");
+    return;
+  } finally {
+    if (nuevasCapturas || nuevasVistas) {
+      for (const [k, li] of filas) pintarFila(li, flores.get(k)!);
+      contar();
+      filtrar();
+    }
+  }
+  if (!nuevasCapturas && !nuevasVistas) {
+    decir("Esa copia no añade nada nuevo a tu Floridex.");
+    return;
+  }
+  sonidos.captura();
+  decir(`Copia recuperada: ${cuantas(nuevasCapturas, "captura nueva", "capturas nuevas")} y ${cuantas(nuevasVistas, "flor vista nueva", "flores vistas nuevas")}.`);
+});
+
+$("copia").addEventListener("click", () => {
+  sonidos.abrir();
+  decir("Tu Floridex se guarda solo en este dispositivo. ¿Qué quieres hacer?", [
+    { etiqueta: "Guardar copia", accion: guardarCopia },
+    // Straight from the tap too: Safari opens the file picker only within a user gesture.
+    { etiqueta: "Recuperar copia", accion: () => archivoCopia.click() },
+    { etiqueta: "Cancelar", accion: () => {} },
+  ]);
 });
 
 const sonido = $("sonido");
