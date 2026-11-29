@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/iDiagoValeta/floridex/compare/v0.2.0...v0.2.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **android:** keep ONNX Runtime from reaching the network ([#33](https://github.com/iDiagoValeta/floridex/issues/33)) ([8f4bea0](https://github.com/iDiagoValeta/floridex/commit/8f4bea0033d3c59a16a4c21bb99b4f2ae1bb68b1)), closes [#32](https://github.com/iDiagoValeta/floridex/issues/32)
+
 ## [0.2.0](https://github.com/iDiagoValeta/floridex/compare/v0.1.0...v0.2.0) (2026-11-29)
 
 
