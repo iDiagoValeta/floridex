@@ -42,7 +42,8 @@ async function probar(nombre, browserType, contexto, compartir) {
 
   const cargar = async () => {
     await page.goto(url);
-    await page.waitForFunction(() => document.getElementById("total").textContent !== "000");
+    // The page says "0" before the cards load and "000" with no model: wait for the real total.
+    await page.waitForFunction(() => Number(document.getElementById("total").textContent) > 0);
   };
   const marcador = () => page.evaluate(() => [document.getElementById("capturadas").textContent, document.getElementById("vistas").textContent].join(","));
   const esperarMarcador = async (esperado, msg) => {
