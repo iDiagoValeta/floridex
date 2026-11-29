@@ -1128,6 +1128,26 @@ $("copia").addEventListener("click", () => {
   ]);
 });
 
+// iOS wipes a site's storage after 7 days without a visit, but not that of a
+// web app opened from the home screen: say so once, on the first visit in the
+// browser, before there is a collection to lose (the home screen app starts
+// with its own, empty storage).
+const CLAVE_CONSEJO = "floridex:consejo-inicio";
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+const enPantallaDeInicio = (navigator as { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches;
+if (ios && !enPantallaDeInicio) {
+  listo.then(() => {
+    try {
+      if (localStorage.getItem(CLAVE_CONSEJO)) return;
+      localStorage.setItem(CLAVE_CONSEJO, "visto");
+    } catch {
+      return;
+    }
+    if (dialogo) return;
+    decir("Consejo: añade Floridex a tu pantalla de inicio (Compartir, «Añadir a pantalla de inicio») y ábrelo desde allí. Si no, Safari puede borrar tus capturas tras una semana sin usarlo.");
+  });
+}
+
 const sonido = $("sonido");
 sonido.setAttribute("aria-pressed", String(sonidoActivo()));
 sonido.addEventListener("click", () => {

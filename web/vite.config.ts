@@ -65,4 +65,5 @@ export default defineConfig({
   preview: { host: true, port: 5190 },
   optimizeDeps: { exclude: ["@huggingface/transformers"] },
   worker: { format: "es" },
+  build: { rollupOptions: { input: { main: "index.html", privacidad: "privacidad.html" } } },
 });

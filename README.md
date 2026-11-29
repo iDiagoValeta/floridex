@@ -13,7 +13,7 @@ Real recordings at their own speed (idle pauses shortened): an Android emulator 
 ## Try it
 
 - **Android 8 or later:** download the APK for your phone (almost always `arm64-v8a`) from the [latest release](https://github.com/iDiagoValeta/floridex/releases/latest) and open it. Android asks once to allow installing from your browser or file manager.
-- **iPhone and any browser:** build the web app (`cd web && pnpm install && pnpm build`) and serve `web/dist` from any static host over https. Open it once online and it keeps working offline; add it to the home screen to use it like an app.
+- **iPhone and any browser:** open [floridex.vercel.app](https://floridex.vercel.app). It keeps working offline once opened. On iPhone, add it to the home screen (Share, Add to Home Screen) and open it from there: Safari wipes the storage of sites not visited for 7 days, but not that of home screen apps. To host it yourself, build it (`cd web && pnpm install && pnpm build`) and serve `web/dist` from any static host over https.
 
 ## What it does
 
