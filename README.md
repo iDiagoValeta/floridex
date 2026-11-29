@@ -21,6 +21,7 @@ Real recordings at their own speed (idle pauses shortened): an Android emulator 
 - **Honest answers.** The confidence shown is calibrated: when the model is below 70 % sure it does not guess, it asks you to pick among its three best candidates, each with a reference photo. Photos without a flower are recognised as such.
 - **A 90s pocket device.** Four-green LCD screen, a pad, A and B buttons, 8-bit sounds made on the fly and a text box that types itself out. A «Vista» switch shows photos as they are or pixelated like a pocket camera.
 - **Camera, gallery and share.** Live camera on phone or desktop, photo upload, and on Android «Identificar con Floridex» from any app's share menu.
+- **Backups you keep.** «Copia» saves the whole collection, photos included, to a file you keep wherever you like, and restores it on any phone or browser, web or Android. Restoring only adds what is missing.
 - **Private and offline.** The model (25 MB, int8 ONNX) runs in the browser through WebAssembly or on the phone through ONNX Runtime. No account, no server, no analytics.
 
 ## The model
