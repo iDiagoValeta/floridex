@@ -38,11 +38,18 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) compartida(intent)
         setContent {
             val elegir = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::abrirImagen) }
+            val guardarCopia = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(estado::guardarCopia) }
+            val recuperarCopia = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(estado::recuperarCopia) }
             // The system back is button B; on the list with nothing open it leaves the app.
             BackHandler(enabled = estado.dialogo != null || estado.pantalla !is Pantalla.Lista) { estado.tecla(Tecla.B) }
             Box(Modifier.fillMaxSize().background(Paleta.carcasa).safeDrawingPadding()) {
                 // «Foto» waits while a photo is being read.
-                Consola(estado) { if (!estado.analizando) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                Consola(
+                    estado,
+                    pedirFoto = { if (!estado.analizando) elegir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    // Many file managers label a .json file as plain binary or text: offer those too.
+                    pedirCopia = { estado.pedirCopia(guardarCopia::launch) { recuperarCopia.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } },
+                )
             }
         }
     }

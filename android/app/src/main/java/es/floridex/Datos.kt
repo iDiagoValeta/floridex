@@ -92,7 +92,8 @@ data class Captura(val clave: String, val fecha: Long, val foto: File, val coinc
  * crash mid-write never loses the collection.
  */
 class Progreso(context: Context) {
-    private val dir = File(context.filesDir, "floridex").apply { mkdirs() }
+    /** Where the progress file and the user's photos live. */
+    val dir = File(context.filesDir, "floridex").apply { mkdirs() }
     private val archivo = AtomicFile(File(dir, "progreso.json"))
 
     fun leer(): Pair<Map<String, Captura>, Map<String, Long>> {

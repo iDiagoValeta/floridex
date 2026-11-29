@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -46,16 +47,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The handheld: shell, screen, pad, A and B, and two pill buttons. */
+/** The handheld: shell, screen, pad, A and B, and the pill buttons. */
 @Composable
-fun Consola(estado: Estado, pedirFoto: () -> Unit) {
+fun Consola(estado: Estado, pedirFoto: () -> Unit, pedirCopia: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
             .background(Paleta.carcasa)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Cabeza(estado)
+        Cabeza(estado, pedirCopia)
         Box(
             Modifier
                 .weight(1f)
@@ -71,7 +72,7 @@ fun Consola(estado: Estado, pedirFoto: () -> Unit) {
 }
 
 @Composable
-private fun Cabeza(estado: Estado) {
+private fun Cabeza(estado: Estado, pedirCopia: () -> Unit) {
     var sonido by remember { mutableStateOf(estado.sonido.activo) }
     Row(Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(Paleta.g3))
@@ -85,9 +86,17 @@ private fun Cabeza(estado: Estado) {
             color = Paleta.textoCarcasa,
             modifier = Modifier.weight(1f),
         )
-        Pastilla(if (estado.vistaPixel) "Vista píxel" else "Vista normal", Modifier.testTag("vista"), activa = estado.vistaPixel) { estado.alternarVista() }
-        Spacer(Modifier.width(8.dp))
-        Pastilla(if (sonido) "Sonido" else "Silencio", Modifier.testTag("sonido")) {
+        // Three pills leave little room for the name on a phone: there the switch
+        // drops the word «Vista», as on the web, and the pills sit tighter.
+        val estrecha = LocalConfiguration.current.screenWidthDp <= 420
+        val relleno = if (estrecha) 8.dp else 12.dp
+        val hueco = if (estrecha) 6.dp else 8.dp
+        val vista = if (estado.vistaPixel) "píxel" else "normal"
+        Pastilla(if (estrecha) vista else "Vista $vista", Modifier.testTag("vista"), activa = estado.vistaPixel, relleno = relleno) { estado.alternarVista() }
+        Spacer(Modifier.width(hueco))
+        Pastilla("Copia", Modifier.testTag("copia"), relleno = relleno) { pedirCopia() }
+        Spacer(Modifier.width(hueco))
+        Pastilla(if (sonido) "Sonido" else "Silencio", Modifier.testTag("sonido"), relleno = relleno) {
             sonido = estado.sonido.alternar()
             estado.sonido.cursor()
         }
@@ -211,7 +220,7 @@ private fun BotonRedondo(letra: String, descripcion: String, modifier: Modifier,
 }
 
 @Composable
-fun Pastilla(texto: String, modifier: Modifier = Modifier, activa: Boolean = false, onClick: () -> Unit) {
+fun Pastilla(texto: String, modifier: Modifier = Modifier, activa: Boolean = false, relleno: Dp = 12.dp, onClick: () -> Unit) {
     Text(
         texto.uppercase(),
         fontFamily = Pixelify,
@@ -223,7 +232,7 @@ fun Pastilla(texto: String, modifier: Modifier = Modifier, activa: Boolean = fal
             .clip(Escalon())
             .background(if (activa) Paleta.g0 else Paleta.tecla)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = relleno, vertical = 7.dp),
     )
 }
 
