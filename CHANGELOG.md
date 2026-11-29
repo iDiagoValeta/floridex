@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0](https://github.com/iDiagoValeta/floridex/compare/v0.1.0...v0.2.0) (2026-11-29)
+
+
+### Features
+
+* back up and restore the Floridex to a file (GH-24) ([#28](https://github.com/iDiagoValeta/floridex/issues/28)) ([6be446f](https://github.com/iDiagoValeta/floridex/commit/6be446fc40913af262b690cf105ebb0ec825c7fe)), closes [#24](https://github.com/iDiagoValeta/floridex/issues/24)
+* **web:** prepare the web app for public hosting on Vercel ([#29](https://github.com/iDiagoValeta/floridex/issues/29)) ([d1cb941](https://github.com/iDiagoValeta/floridex/commit/d1cb9416cee5f31d6ab1b04aa82c6f25796364fa)), closes [#25](https://github.com/iDiagoValeta/floridex/issues/25)
+
 ## 0.1.0 (2026-11-21)
 
 
