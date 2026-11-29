@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -511,9 +512,13 @@ fun CamaraPantalla(estado: Estado) {
     var frontal by remember { mutableStateOf(false) }
     val captura = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
     var disparando by remember { mutableStateOf(false) }
+    // True once CameraX reports the camera open. A shot asked for before that
+    // (right after entering the screen or dismissing a still photo) is never
+    // issued by CameraX 1.7 and leaves the shutter waiting forever.
+    var abierta by remember { mutableStateOf(false) }
 
     fun disparar() {
-        if (!encendida || disparando || estado.analizando || estado.fotoFija != null) return
+        if (!encendida || !abierta || disparando || estado.analizando || estado.fotoFija != null) return
         disparando = true
         estado.sonido.disparo()
         captura.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
@@ -547,7 +552,7 @@ fun CamaraPantalla(estado: Estado) {
                     Image(ver.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = if (pixel) FilterQuality.None else FilterQuality.Low)
                     if (estado.analizando) LineaDeLectura()
                 }
-                encendida -> Camara(frontal, captura, estado.vistaPixel)
+                encendida -> Camara(frontal, captura, estado.vistaPixel) { abierta = it }
                 else -> Column(
                     Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -571,7 +576,7 @@ fun CamaraPantalla(estado: Estado) {
             TeclaLcd("‹ Lista", Modifier.testTag("c-volver"), activa = !estado.analizando) { estado.volverALista() }
             Spacer(Modifier.weight(1f))
             // Ready to shoot only on the live camera, never over a still photo.
-            val listo = encendida && !estado.analizando && !disparando && estado.fotoFija == null
+            val listo = encendida && abierta && !estado.analizando && !disparando && estado.fotoFija == null
             TeclaLcd("CAPTURAR", Modifier.testTag("disparar"), activa = listo, invertida = true, alto = 48.dp) { disparar() }
             Spacer(Modifier.weight(1f))
             TeclaLcd("Girar", activa = encendida && !estado.analizando) { frontal = !frontal }
@@ -590,7 +595,7 @@ private fun BoxScope.LineaDeLectura() {
 }
 
 @Composable
-private fun Camara(frontal: Boolean, captura: ImageCapture, pixel: Boolean) {
+private fun Camara(frontal: Boolean, captura: ImageCapture, pixel: Boolean, alAbrir: (Boolean) -> Unit) {
     val context = LocalContext.current
     val ciclo = LocalLifecycleOwner.current
     val vista = remember {
@@ -613,6 +618,8 @@ private fun Camara(frontal: Boolean, captura: ImageCapture, pixel: Boolean) {
         var proveedor: ProcessCameraProvider? = null
         // The provider can arrive after the screen is gone: then it must not bind.
         var vigente = true
+        val oyente = androidx.lifecycle.Observer<CameraState> { alAbrir(vigente && it.type == CameraState.Type.OPEN) }
+        var estadoCamara: androidx.lifecycle.LiveData<CameraState>? = null
         futuro.addListener({
             if (!vigente) return@addListener
             proveedor = futuro.get().also { p ->
@@ -621,11 +628,15 @@ private fun Camara(frontal: Boolean, captura: ImageCapture, pixel: Boolean) {
                 runCatching {
                     p.unbindAll()
                     p.bindToLifecycle(ciclo, selector, preview, captura)
+                }.onSuccess { camara ->
+                    estadoCamara = camara.cameraInfo.cameraState.also { it.observe(ciclo, oyente) }
                 }
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
             vigente = false
+            estadoCamara?.removeObserver(oyente)
+            alAbrir(false)
             proveedor?.unbindAll()
         }
     }

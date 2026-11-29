@@ -8,7 +8,9 @@ plugins {
 
 android {
     namespace = "es.floridex.emisora"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "es.floridex.emisora"
         minSdk = 26
